@@ -78,6 +78,80 @@ class AuthService {
   }
 
   /**
+   * Refreshes the session using the stored refresh_token
+   */
+  async refreshToken() {
+    const { url, anonKey } = getAuthConfig();
+    const refreshToken = this.session?.refresh_token;
+
+    if (!url || !anonKey || !refreshToken) {
+      return null;
+    }
+
+    if (this._refreshPromise) {
+      return this._refreshPromise;
+    }
+
+    this._refreshPromise = (async () => {
+      try {
+        const endpoint = `${url.replace(/\/+$/, '')}/auth/v1/token?grant_type=refresh_token`;
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': anonKey
+          },
+          body: JSON.stringify({ refresh_token: refreshToken })
+        });
+
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          // If refresh token is revoked or expired, clear session
+          if (response.status === 400 || response.status === 401) {
+            console.warn('[AuthService] Refresh token invalid or expired. Clearing session.');
+            this._saveSession(null);
+          }
+          throw new Error(errorData.error_description || errorData.message || 'Session expired. Please sign in again.');
+        }
+
+        const data = await response.json();
+        const expiresIn = data.expires_in || 3600;
+        const updatedSession = {
+          ...this.session,
+          ...data,
+          expires_at: Date.now() + Number(expiresIn) * 1000
+        };
+
+        this._saveSession(updatedSession);
+        return updatedSession.access_token;
+      } finally {
+        this._refreshPromise = null;
+      }
+    })();
+
+    return this._refreshPromise;
+  }
+
+  /**
+   * Returns a valid access token, automatically refreshing if close to expiry
+   */
+  async getValidToken() {
+    if (!this.session) return null;
+
+    // Check if token is expired or expires in fewer than 60 seconds
+    const isExpiring = this.session.expires_at && (Date.now() >= this.session.expires_at - 60000);
+    if (isExpiring && this.session.refresh_token) {
+      try {
+        return await this.refreshToken();
+      } catch (err) {
+        console.warn('[AuthService] Failed to refresh token proactively:', err);
+      }
+    }
+
+    return this.session.access_token || null;
+  }
+
+  /**
    * Parses URL hash for Supabase redirect tokens (#access_token=...&refresh_token=...)
    * Automatically extracts session, cleans up the URL hash, and updates auth state.
    */

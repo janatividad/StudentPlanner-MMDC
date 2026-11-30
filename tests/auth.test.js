@@ -89,6 +89,11 @@ console.assert(authService.getUser().email === 'angelo@example.com', 'User email
 console.assert(authStateChanged === true, 'Auth state change listener should fire');
 console.log('✓ Auth callback token parsing and session establishment succeeded');
 
+// Test getValidToken
+const validToken = await authService.getValidToken();
+console.assert(validToken === fakeJwt, 'getValidToken should return the current valid access token');
+console.log('✓ getValidToken successfully returns active access token');
+
 // 6. Verify local planner data is 100% preserved
 const plannerData = JSON.parse(mockStore['study-planner-mmdc-v3']);
 console.assert(plannerData.subjects[0].name === 'Cloud Computing', 'Planner subjects were mutated!');
