@@ -26,6 +26,7 @@ for (const table of tables) {
   console.assert(sql.includes(`CREATE POLICY "Users can update their own ${table}"`), `Must have UPDATE policy for ${table}`);
   console.assert(sql.includes(`CREATE POLICY "Users can delete their own ${table}"`), `Must have DELETE policy for ${table}`);
   console.assert(sql.includes(`CREATE UNIQUE INDEX IF NOT EXISTS ${table}_user_import_id_idx`), `Must have unique import_id index for ${table}`);
+  console.assert(sql.includes(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.${table} TO authenticated`), `Must grant authenticated role permissions on ${table}`);
 }
 
 // Check JSONB props column on subjects for dynamic custom properties

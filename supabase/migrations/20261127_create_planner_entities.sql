@@ -197,3 +197,12 @@ WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can delete their own links"
 ON public.links FOR DELETE TO authenticated
 USING (auth.uid() = user_id);
+
+-- ============================================================================
+-- TABLE GRANTS FOR AUTHENTICATED ROLE (Required for PostgREST + RLS)
+-- ============================================================================
+GRANT USAGE ON SCHEMA public TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.projects TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.subjects TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.pages TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.links TO authenticated;

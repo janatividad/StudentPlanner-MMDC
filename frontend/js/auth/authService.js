@@ -252,8 +252,13 @@ class AuthService {
 
     // Check if user is immediately confirmed or requires email confirmation
     if (data.session) {
-      this._saveSession(data.session);
-      return { user: data.user, session: data.session, requiresConfirmation: false };
+      const expiresIn = data.session.expires_in || 3600;
+      const sessionPayload = {
+        ...data.session,
+        expires_at: data.session.expires_at || (Date.now() + Number(expiresIn) * 1000)
+      };
+      this._saveSession(sessionPayload);
+      return { user: data.user, session: sessionPayload, requiresConfirmation: false };
     }
 
     return {
@@ -302,8 +307,13 @@ class AuthService {
       throw new Error(msg);
     }
 
-    this._saveSession(data);
-    return data;
+    const expiresIn = data.expires_in || 3600;
+    const sessionPayload = {
+      ...data,
+      expires_at: data.expires_at || (Date.now() + Number(expiresIn) * 1000)
+    };
+    this._saveSession(sessionPayload);
+    return sessionPayload;
   }
 
   /**
@@ -312,14 +322,16 @@ class AuthService {
   async signOut() {
     const { url, anonKey } = getAuthConfig();
     const token = this.session?.access_token;
+    const expiresAt = this.session?.expires_at;
 
     // Immediately clear local session
     this._saveSession(null);
 
-    // Attempt to notify Supabase in background
-    if (url && anonKey && token) {
+    // Only call Supabase logout if token is present and not already known expired
+    const isStillValid = !expiresAt || Date.now() < expiresAt;
+    if (url && anonKey && token && isStillValid) {
       try {
-        const endpoint = `${url.replace(/\/+$/, '')}/auth/v1/logout`;
+        const endpoint = `${url.replace(/\/+$/, '')}/auth/v1/logout?scope=local`;
         await fetch(endpoint, {
           method: 'POST',
           headers: {

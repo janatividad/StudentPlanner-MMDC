@@ -78,3 +78,7 @@ ON public.assignments
 FOR DELETE
 TO authenticated
 USING (auth.uid() = user_id);
+
+-- 7. Grant table privileges to authenticated role (required before RLS evaluates)
+GRANT USAGE ON SCHEMA public TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.assignments TO authenticated;

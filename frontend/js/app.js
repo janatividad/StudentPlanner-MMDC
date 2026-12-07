@@ -19,20 +19,10 @@ export function initApp() {
     renderApp();
   });
 
-  // Listen to auth state transitions (sign in, sign out, token refresh)
-  authService.onAuthStateChange((user) => {
-    if (user) {
-      plannerSyncService.fetchCloudPlanner();
-    } else {
-      plannerSyncService.clearCloudState();
-    }
+  // Listen to auth state transitions (render UI when signing in/out)
+  authService.onAuthStateChange(() => {
     renderApp();
   });
-
-  // If already logged in on initial load, fetch cloud planner entities
-  if (authService.isAuthenticated()) {
-    plannerSyncService.fetchCloudPlanner();
-  }
 
   renderApp();
   registerServiceWorker();

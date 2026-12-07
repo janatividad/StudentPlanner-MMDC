@@ -33,6 +33,7 @@ class PlannerSyncService {
     };
 
     this.listeners = new Set();
+    this._fetchPromise = null;
 
     authService.onAuthStateChange((session) => {
       if (!session || !session.user) {
@@ -138,7 +139,7 @@ class PlannerSyncService {
   }
 
   /**
-   * Fetch all cloud entities in parallel
+   * Fetch all cloud entities in parallel (deduplicates concurrent calls)
    */
   async fetchCloudPlanner() {
     if (!authService.isAuthenticated()) {
@@ -146,62 +147,75 @@ class PlannerSyncService {
       return null;
     }
 
+    if (this._fetchPromise) {
+      return this._fetchPromise;
+    }
+
     this.syncState.status = 'loading';
     this.syncState.error = null;
     this._notifyListeners();
 
-    try {
-      const endpoints = {
-        projects: `${this._getBaseEndpoint('projects')}?select=*&order=created_at.asc`,
-        subjects: `${this._getBaseEndpoint('subjects')}?select=*&order=created_at.asc`,
-        assignments: `${this._getBaseEndpoint('assignments')}?select=*&order=due_date.asc,created_at.asc`,
-        pages: `${this._getBaseEndpoint('pages')}?select=*&order=created_at.asc`,
-        links: `${this._getBaseEndpoint('links')}?select=*&order=created_at.asc`
-      };
+    this._fetchPromise = (async () => {
+      try {
+        const endpoints = {
+          projects: `${this._getBaseEndpoint('projects')}?select=*&order=created_at.asc`,
+          subjects: `${this._getBaseEndpoint('subjects')}?select=*&order=created_at.asc`,
+          assignments: `${this._getBaseEndpoint('assignments')}?select=*&order=due_date.asc,created_at.asc`,
+          pages: `${this._getBaseEndpoint('pages')}?select=*&order=created_at.asc`,
+          links: `${this._getBaseEndpoint('links')}?select=*&order=created_at.asc`
+        };
 
-      const [resProj, resSub, resAsg, resPage, resLink] = await Promise.all([
-        this._fetchWithAuth(endpoints.projects),
-        this._fetchWithAuth(endpoints.subjects),
-        this._fetchWithAuth(endpoints.assignments),
-        this._fetchWithAuth(endpoints.pages),
-        this._fetchWithAuth(endpoints.links)
-      ]);
+        const [resProj, resSub, resAsg, resPage, resLink] = await Promise.all([
+          this._fetchWithAuth(endpoints.projects),
+          this._fetchWithAuth(endpoints.subjects),
+          this._fetchWithAuth(endpoints.assignments),
+          this._fetchWithAuth(endpoints.pages),
+          this._fetchWithAuth(endpoints.links)
+        ]);
 
-      const responses = [resProj, resSub, resAsg, resPage, resLink];
-      for (const res of responses) {
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          if (res.status === 404 || errData.code === 'PGRST205') {
-            throw new Error(`Database tables not found. Please run the SQL migration in Supabase SQL Editor.`);
+        const responses = [resProj, resSub, resAsg, resPage, resLink];
+        for (const res of responses) {
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            if (res.status === 404 || errData.code === 'PGRST205') {
+              throw new Error('Database tables not found. Please run the SQL migration in Supabase SQL Editor.');
+            }
+            if (res.status === 403 || errData.code === '42501') {
+              throw new Error(`${errData.message || 'Permission denied'}. Run the GRANT permissions SQL in Supabase SQL Editor.`);
+            }
+            throw new Error(errData.message || `Failed to fetch cloud planner data (${res.status})`);
           }
-          throw new Error(errData.message || `Failed to fetch cloud planner data (${res.status})`);
         }
+
+        this.cloudProjects = await resProj.json();
+        this.cloudSubjects = await resSub.json();
+        this.cloudAssignments = await resAsg.json();
+        this.cloudPages = await resPage.json();
+        this.cloudLinks = await resLink.json();
+
+        this.syncState.status = 'synced';
+        this.syncState.lastSynced = new Date();
+        this.syncState.error = null;
+        this._notifyListeners();
+
+        return {
+          projects: this.cloudProjects,
+          subjects: this.cloudSubjects,
+          assignments: this.cloudAssignments,
+          pages: this.cloudPages,
+          links: this.cloudLinks
+        };
+      } catch (err) {
+        this.syncState.status = 'error';
+        this.syncState.error = err.message || 'Error connecting to cloud.';
+        this._notifyListeners();
+        throw err;
+      } finally {
+        this._fetchPromise = null;
       }
+    })();
 
-      this.cloudProjects = await resProj.json();
-      this.cloudSubjects = await resSub.json();
-      this.cloudAssignments = await resAsg.json();
-      this.cloudPages = await resPage.json();
-      this.cloudLinks = await resLink.json();
-
-      this.syncState.status = 'synced';
-      this.syncState.lastSynced = new Date();
-      this.syncState.error = null;
-      this._notifyListeners();
-
-      return {
-        projects: this.cloudProjects,
-        subjects: this.cloudSubjects,
-        assignments: this.cloudAssignments,
-        pages: this.cloudPages,
-        links: this.cloudLinks
-      };
-    } catch (err) {
-      this.syncState.status = 'error';
-      this.syncState.error = err.message || 'Error connecting to cloud.';
-      this._notifyListeners();
-      throw err;
-    }
+    return this._fetchPromise;
   }
 
   // ==========================================================================

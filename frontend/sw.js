@@ -5,7 +5,7 @@
  */
 
 const CACHE_PREFIX = 'student-planner-mmdc-';
-const CACHE_NAME = `${CACHE_PREFIX}frontend-v2`;
+const CACHE_NAME = `${CACHE_PREFIX}frontend-v3`;
 
 const KNOWN_LEGACY_CACHES = new Set([
   'study-planner-root-v1',
@@ -25,13 +25,18 @@ const ASSETS_TO_CACHE = [
   './css/layout.css',
   './css/components.css',
   './js/app.js',
+  './js/config.js',
   './js/state.js',
   './js/router.js',
   './js/events.js',
+  './js/auth/authService.js',
+  './js/services/plannerSyncService.js',
+  './js/services/assignmentSyncService.js',
   './js/utils/helpers.js',
   './js/views/dashboardView.js',
   './js/views/subjectView.js',
   './js/views/assignmentView.js',
+  './js/views/authView.js',
   './js/views/sidebarView.js',
   './js/views/pageView.js',
   './js/views/modalView.js',

@@ -40,6 +40,10 @@ console.assert(
   sql.includes('WITH CHECK (auth.uid() = user_id)'),
   'UPDATE policy must enforce auth.uid() = user_id in BOTH USING and WITH CHECK clauses'
 );
+console.assert(
+  sql.includes('GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.assignments TO authenticated'),
+  'Must grant authenticated role table privileges on public.assignments'
+);
 console.log('✓ Migration SQL adheres strictly to RLS requirements and field schemas');
 
 // 2. Mock environment for Assignment Sync Service & State
