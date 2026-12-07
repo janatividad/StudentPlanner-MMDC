@@ -185,7 +185,7 @@ class AuthService {
         this._saveSession(session);
 
         // Fetch official user object in background if config is available
-        this.fetchCurrentUser().catch(() => {});
+        this.fetchCurrentUser().catch(() => { });
 
         // Clean up hash to prevent leaking tokens or breaking router
         window.history.replaceState(null, '', window.location.pathname);
