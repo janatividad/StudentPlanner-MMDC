@@ -85,6 +85,7 @@ import {
 } from '../frontend/js/state.js';
 import { plannerSyncService } from '../frontend/js/services/plannerSyncService.js';
 import { authService } from '../frontend/js/auth/authService.js';
+import { renderModal } from '../frontend/js/views/modalView.js';
 
 loadState();
 
@@ -128,7 +129,21 @@ console.assert(findSubject('cloud-sub-1').props[0].label === 'Syllabus', 'Dynami
 console.assert(getActiveAssignments().length === 1 && getActiveAssignments()[0].id === 'cloud-asg-1', 'Active assignments should return cloud assignment');
 console.assert(getActivePages().length === 1 && getActivePages()[0].id === 'cloud-page-1', 'Active pages should return cloud page');
 console.assert(getActiveLinks().length === 1 && getActiveLinks()[0].id === 'cloud-link-1', 'Active links should return cloud link');
-console.log('✓ Cloud mode active: entities isolated and accessible via active getters');
+
+// Test C2: Delete modal renders properly for cloud project UUID
+const mockModalEl = { innerHTML: '' };
+globalThis.document = {
+  getElementById: (id) => (id === 'modal' ? mockModalEl : null)
+};
+renderModal(initialLocalData, 'cloud-proj-1');
+console.assert(
+  mockModalEl.innerHTML.includes('Delete project?') &&
+  mockModalEl.innerHTML.includes('Cloud Term 1') &&
+  mockModalEl.innerHTML.includes('its 1 subject(s)') &&
+  mockModalEl.innerHTML.includes('data-id="cloud-proj-1"'),
+  'Delete confirmation modal must render for cloud project UUIDs'
+);
+console.log('✓ Cloud mode active: entities isolated, accessible, and delete modal renders for cloud projects');
 
 // Test D: Local storage is preserved completely intact
 const localAfterCloud = JSON.parse(mockStore['study-planner-mmdc-v3']);

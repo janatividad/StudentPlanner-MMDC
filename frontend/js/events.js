@@ -116,8 +116,8 @@ export function setupEventListeners() {
 
     if ('cancel' in el.dataset) {
       e.preventDefault();
-      const m = location.hash.match(/edit-(\d+)/);
-      goBack(m ? state.assignments.find(a => a.id == m[1]) : null);
+      const m = location.hash.match(/edit-([a-zA-Z0-9\-_]+)/);
+      goBack(m ? findAssignment(m[1]) : null);
       return;
     }
 
@@ -704,8 +704,8 @@ export function setupEventListeners() {
     const row = e.target.closest && e.target.closest('.prow');
     if (!dragId || !row) return;
     e.preventDefault();
-    const state = getState();
-    const s = state.subjects.find(sub => sub.id == row.dataset.sid);
+    const s = findSubject(row.dataset.sid);
+    if (!s) return;
     const after = e.clientY > row.getBoundingClientRect().top + row.offsetHeight / 2;
     reorderProperties(s, dragId, row.dataset.prow, after);
     dragId = '';
@@ -723,15 +723,18 @@ export function setupEventListeners() {
     const handle = e.target.closest && e.target.closest('[data-drag]');
     if (handle && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
-      const state = getState();
       const row = handle.closest('.prow');
-      const s = state.subjects.find(sub => sub.id == row.dataset.sid);
+      const s = findSubject(row.dataset.sid);
+      if (!s || !s.props) return;
       const i = s.props.findIndex(p => p.id === row.dataset.prow);
       const j = i + (e.key === 'ArrowUp' ? -1 : 1);
       if (j < 0 || j >= s.props.length) return;
       const [moved] = s.props.splice(i, 1);
       s.props.splice(j, 0, moved);
       saveState();
+      if (authService.isAuthenticated()) {
+        plannerSyncService.updateCloudSubject(s.id, { props: s.props }).catch(() => {});
+      }
       renderApp();
       const newHandle = document.querySelector(`[data-prow="${moved.id}"] .dh`);
       if (newHandle) newHandle.focus();
@@ -741,14 +744,16 @@ export function setupEventListeners() {
     const el = e.target;
     if (e.key === 'Enter' && el.dataset && el.dataset.ent === 'optadd') {
       e.preventDefault();
-      const state = getState();
-      const s = state.subjects.find(sub => sub.id == el.dataset.id);
-      const p = s && s.props.find(x => x.id === el.dataset.pid);
+      const s = findSubject(el.dataset.id);
+      const p = s && (s.props || []).find(x => x.id === el.dataset.pid);
       const v = el.value.trim();
       if (p && v && !(p.options || []).includes(v)) {
         p.options = p.options || [];
         p.options.push(v);
         saveState();
+        if (authService.isAuthenticated()) {
+          plannerSyncService.updateCloudSubject(s.id, { props: s.props }).catch(() => {});
+        }
         uiState.focusO = p.id;
         renderApp();
       }

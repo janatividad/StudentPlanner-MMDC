@@ -277,6 +277,21 @@ class PlannerSyncService {
   }
 
   async deleteCloudProject(id) {
+    // Cascade delete child assignments and subjects for this project in Supabase
+    const subIds = (this.cloudSubjects || [])
+      .filter(s => String(s.project_id) === String(id))
+      .map(s => String(s.id));
+
+    for (const sid of subIds) {
+      await this._fetchWithAuth(`${this._getBaseEndpoint('assignments')}?subject_id=eq.${encodeURIComponent(sid)}`, {
+        method: 'DELETE'
+      });
+    }
+
+    await this._fetchWithAuth(`${this._getBaseEndpoint('subjects')}?project_id=eq.${encodeURIComponent(id)}`, {
+      method: 'DELETE'
+    });
+
     const res = await this._fetchWithAuth(`${this._getBaseEndpoint('projects')}?id=eq.${encodeURIComponent(id)}`, {
       method: 'DELETE'
     });
@@ -288,13 +303,11 @@ class PlannerSyncService {
 
     if (this.cloudProjects) {
       this.cloudProjects = this.cloudProjects.filter(p => String(p.id) !== String(id));
-      // Also prune cascade in-memory subjects and assignments
       if (this.cloudSubjects) {
-        const subIds = this.cloudSubjects.filter(s => String(s.project_id) === String(id)).map(s => String(s.id));
         this.cloudSubjects = this.cloudSubjects.filter(s => String(s.project_id) !== String(id));
-        if (this.cloudAssignments) {
-          this.cloudAssignments = this.cloudAssignments.filter(a => !subIds.includes(String(a.subject_id)));
-        }
+      }
+      if (this.cloudAssignments && subIds.length) {
+        this.cloudAssignments = this.cloudAssignments.filter(a => !subIds.includes(String(a.subject_id)));
       }
       this._notifyListeners();
     }
@@ -366,6 +379,10 @@ class PlannerSyncService {
   }
 
   async deleteCloudSubject(id) {
+    await this._fetchWithAuth(`${this._getBaseEndpoint('assignments')}?subject_id=eq.${encodeURIComponent(id)}`, {
+      method: 'DELETE'
+    });
+
     const res = await this._fetchWithAuth(`${this._getBaseEndpoint('subjects')}?id=eq.${encodeURIComponent(id)}`, {
       method: 'DELETE'
     });

@@ -1,16 +1,17 @@
 import { esc } from '../utils/helpers.js';
+import { findProject, getActiveSubjects } from '../state.js';
 
 export function renderModal(state, confirmProjectId) {
   const modalEl = document.getElementById('modal');
   if (!modalEl) return;
 
-  const p = state.projects.find(x => x.id == confirmProjectId);
+  const p = confirmProjectId ? findProject(confirmProjectId) : null;
   if (!confirmProjectId || !p) {
     modalEl.innerHTML = '';
     return;
   }
 
-  const count = state.subjects.filter(s => s.project_id == p.id).length;
+  const count = getActiveSubjects().filter(s => String(s.project_id) === String(p.id)).length;
 
   modalEl.innerHTML = `
     <div class="scrim">

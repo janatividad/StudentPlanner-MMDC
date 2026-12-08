@@ -5,7 +5,7 @@
  */
 
 const CACHE_PREFIX = 'student-planner-mmdc-';
-const ROOT_CACHE_NAME = `${CACHE_PREFIX}root-v3`;
+const ROOT_CACHE_NAME = `${CACHE_PREFIX}root-v4`;
 
 const KNOWN_LEGACY_CACHES = new Set([
   'study-planner-root-v1',
